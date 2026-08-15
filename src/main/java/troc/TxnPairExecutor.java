@@ -138,11 +138,11 @@ public class TxnPairExecutor {
                         }
                         if (nextReturn != null) {
                             if (queryReturn.statement.equals(statementCell.statement)) {
-                                statementCell.result = queryReturn.result;
-                                blockedStmts.get(otherTxn).get(0).result = nextReturn.result;
+                                statementCell.copyExecutionResultFrom(queryReturn);
+                                blockedStmts.get(otherTxn).get(0).copyExecutionResultFrom(nextReturn);
                             } else {
-                                statementCell.result = nextReturn.result;
-                                blockedStmts.get(otherTxn).get(0).result = queryReturn.result;
+                                statementCell.copyExecutionResultFrom(nextReturn);
+                                blockedStmts.get(otherTxn).get(0).copyExecutionResultFrom(queryReturn);
                             }
                             actualSchedule.add(statementCell);
                             actualSchedule.add(blockedStmts.get(otherTxn).get(0));
@@ -151,7 +151,7 @@ public class TxnPairExecutor {
                             break;
                         }
                     } else if (queryReturn.statement.equals(statementCell.statement)) {
-                        statementCell.result = queryReturn.result;
+                        statementCell.copyExecutionResultFrom(queryReturn);
                         actualSchedule.add(statementCell);
                     } else {
                         isDeadLock = true;
@@ -187,7 +187,7 @@ public class TxnPairExecutor {
                                 blockedReturn = communicationID.poll();
                             }
                             if (blockedReturn != null) {
-                                blockedStmtCell.result = blockedReturn.result;
+                                blockedStmtCell.copyExecutionResultFrom(blockedReturn);
                                 actualSchedule.add(blockedStmtCell);
 
                             }
@@ -252,21 +252,25 @@ public class TxnPairExecutor {
                     if (stmt.statementId >= scheduleCount) break; // stop condition: schedule.size()
                     // execute a query
                     String query = stmt.statement;
+                    stmt.startTimestamp = System.nanoTime();
                     try {
                         if (stmt.type == StatementType.SELECT || stmt.type == StatementType.SELECT_SHARE
                                 || stmt.type == StatementType.SELECT_UPDATE) {
                             stmt.result = TableTool.getQueryResultAsListWithException(stmt.tx.conn, query);
                         } else {
-                            stmt.tx.conn.createStatement().executeUpdate(query);
+                            stmt.affectedRows = stmt.tx.conn.createStatement().executeUpdate(query);
                         }
                         exceptionMessage = "";
+                        stmt.exceptionMessage = "";
                     } catch (SQLException e) {
                         log.info(" -- TXNThread threadExec exception");
                         log.info("Query {}: {}", stmt, query);
                         exceptionMessage = e.getMessage();
+                        stmt.exceptionMessage = exceptionMessage;
                         log.info("SQL Exception: " + exceptionMessage);
                         exceptionMessage = exceptionMessage + "; [Query] " + query;
                     } finally {
+                        stmt.finishTimestamp = System.nanoTime();
                         try {
                             communicationID.put(stmt); // communicate to main thread
                         } catch (InterruptedException e) { // communicationID.put()

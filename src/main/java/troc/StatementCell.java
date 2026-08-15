@@ -32,6 +32,43 @@ public class StatementCell {
     View view;
     ArrayList<Object> result;
     int newRowId;
+    String exceptionMessage = "";
+    long startTimestamp;
+    long finishTimestamp;
+    int affectedRows = -1;
+
+    public long getStartTimestamp() {
+        return startTimestamp;
+    }
+
+    public long getFinishTimestamp() {
+        return finishTimestamp;
+    }
+
+    public int getAffectedRows() {
+        return affectedRows;
+    }
+
+    public int getReturnedRows() {
+        return result == null ? 0 : result.size();
+    }
+
+    public String getExceptionCategory() {
+        if (exceptionMessage == null || exceptionMessage.isEmpty()) return "";
+        String upper = exceptionMessage.toUpperCase();
+        if (upper.contains("DEADLOCK")) return "deadlock";
+        if (upper.contains("DUPLICATE") || upper.contains("UNIQUE")) return "constraint_violation";
+        if (upper.contains("TIMEOUT") || upper.contains("LOCK WAIT")) return "timeout_or_blocked";
+        return "native_error";
+    }
+
+    public void copyExecutionResultFrom(StatementCell source) {
+        this.result = source.result;
+        this.startTimestamp = source.startTimestamp;
+        this.finishTimestamp = source.finishTimestamp;
+        this.affectedRows = source.affectedRows;
+        this.exceptionMessage = source.exceptionMessage;
+    }
 
     StatementCell(Transaction tx, int statementId) {
         this.tx = tx;
@@ -223,6 +260,10 @@ public class StatementCell {
         copy.values = values;
         copy.blocked = false;
         copy.result = null;
+        copy.exceptionMessage = "";
+        copy.startTimestamp = 0;
+        copy.finishTimestamp = 0;
+        copy.affectedRows = -1;
         return copy;
     }
 }
