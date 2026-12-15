@@ -412,6 +412,9 @@ public class TrocChecker {
         View view = new View();
         for (int rowId : vData.keySet()) {
             ArrayList<Version> versions = vData.get(rowId);
+            if (versions == null || versions.isEmpty()) {
+                continue;
+            }
             Version version = versions.get(versions.size()-1);
             if (!version.deleted) {
                 view.data.put(rowId, version.data);
