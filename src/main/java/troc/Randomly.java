@@ -5,6 +5,15 @@ import java.util.*;
 import java.util.function.Supplier;
 
 public final class Randomly {
+    /** Reset mutable value caches and seed for an isolated experimental cohort. */
+    public void resetForExperiment(long experimentSeed) {
+        cachedLongs.clear();
+        cachedStrings.clear();
+        cachedDoubles.clear();
+        cachedBytes.clear();
+        THREAD_RANDOM.set(new Random(experimentSeed));
+        seed = experimentSeed;
+    }
 
     private static StringGenerationStrategy stringGenerationStrategy = StringGenerationStrategy.SOPHISTICATED;
     private static int maxStringLength = 10;

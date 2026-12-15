@@ -11,6 +11,11 @@ import java.util.concurrent.SynchronousQueue;
 
 @Slf4j
 public class TxnPairExecutor {
+    private java.util.function.BiConsumer<Integer, Integer> experimentObserver;
+
+    public void setExperimentObserver(java.util.function.BiConsumer<Integer, Integer> observer) {
+        this.experimentObserver = observer;
+    }
 
     private final ArrayList<StatementCell> submittedOrder;
     private final Transaction tx1;
@@ -56,10 +61,16 @@ public class TxnPairExecutor {
         consumer2.start();
         try {
             producer.join();
+            if (experimentObserver != null) {
+                consumer1.join();
+                consumer2.join();
+            }
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
-        finalState = TableTool.getQueryResultAsList("SELECT * FROM " + TableTool.TableName);
+        finalState = experimentObserver == null
+                ? TableTool.getQueryResultAsList("SELECT * FROM " + TableTool.TableName)
+                : new ArrayList<>();
     }
 
     class Producer implements Runnable {
@@ -252,6 +263,8 @@ public class TxnPairExecutor {
                     if (stmt.statementId >= scheduleCount) break; // stop condition: schedule.size()
                     // execute a query
                     String query = stmt.statement;
+                    if (experimentObserver != null)
+                        experimentObserver.accept(stmt.tx.txId, stmt.statementId);
                     stmt.startTimestamp = System.nanoTime();
                     try {
                         if (stmt.type == StatementType.SELECT || stmt.type == StatementType.SELECT_SHARE
